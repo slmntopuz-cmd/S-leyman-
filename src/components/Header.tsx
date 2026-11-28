@@ -92,7 +92,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, hasApiK
           <div className="hidden lg:flex items-center gap-2 text-xs">
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/60 border border-slate-700/60 text-slate-300">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>{hasApiKey ? 'Gemini 3.6 Active' : 'Core AI Mode'}</span>
+              <span>{hasApiKey ? 'Gemini 3.6 Active' : 'Offline mode (no API key)'}</span>
             </div>
           </div>
         </div>

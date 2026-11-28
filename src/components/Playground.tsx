@@ -21,7 +21,7 @@ export const Playground: React.FC<PlaygroundProps> = ({
   const [isRunning, setIsRunning] = useState(false);
   const [copied, setCopied] = useState(false);
   const [execResult, setExecResult] = useState<ExecutionResult | null>({
-    output: `// Sandbox environment ready.\n// Click "Run Code" to compile and execute in the virtual engine.`,
+    output: `// Simulation mode: no real sandbox is connected.\n// "Run Code" does NOT execute your code. It only previews literal console.log()/print() strings.`,
     status: 'success',
     executionTimeMs: 0
   });
@@ -37,9 +37,10 @@ export const Playground: React.FC<PlaygroundProps> = ({
       const data = await res.json();
       setExecResult({
         output: data.output || 'Code executed with no output.',
-        status: data.status || 'success',
-        executionTimeMs: data.executionTimeMs || 12,
-        memoryEstimateKb: data.memoryEstimateKb
+        status: data.status || 'error',
+        executionTimeMs: data.executionTimeMs ?? 0,
+        memoryEstimateKb: data.memoryEstimateKb,
+        simulated: Boolean(data.simulated)
       });
     } catch (err: any) {
       setExecResult({
@@ -186,7 +187,7 @@ export const Playground: React.FC<PlaygroundProps> = ({
           <div className="flex items-center justify-between px-4 py-2 bg-slate-950 border-b border-slate-800 text-xs">
             <div className="flex items-center gap-1.5 text-slate-300 font-semibold font-mono">
               <Terminal className="w-3.5 h-3.5 text-sky-400" />
-              <span>Execution Console</span>
+              <span>Execution Console (simulation)</span>
             </div>
 
             {execResult && (
@@ -203,12 +204,19 @@ export const Playground: React.FC<PlaygroundProps> = ({
                 )}
                 <span
                   className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
-                    execResult.status === 'success'
-                      ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                      : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                    execResult.status === 'simulated'
+                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                      : execResult.status === 'success'
+                        ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                        : 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
                   }`}
+                  title={
+                    execResult.status === 'simulated'
+                      ? 'Your code was not executed. This is a preview only.'
+                      : undefined
+                  }
                 >
-                  {execResult.status.toUpperCase()}
+                  {execResult.status === 'simulated' ? 'SIMULATED – NOT EXECUTED' : execResult.status.toUpperCase()}
                 </span>
               </div>
             )}

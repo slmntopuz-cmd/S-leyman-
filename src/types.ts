@@ -19,6 +19,8 @@ export interface ChatMessage {
   timestamp: string;
   mode?: AIMode;
   modelUsed?: string;
+  /** false when the reply came from offline mode (no AI model was called) */
+  isLiveApi?: boolean;
 }
 
 export interface CodeSnippet {
@@ -34,9 +36,11 @@ export interface CodeSnippet {
 
 export interface ExecutionResult {
   output: string;
-  status: 'success' | 'error';
+  /** 'simulated' means the code was NOT actually executed */
+  status: 'success' | 'error' | 'simulated';
   executionTimeMs: number;
   memoryEstimateKb?: number;
+  simulated?: boolean;
 }
 
 export interface RepoInfo {

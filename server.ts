@@ -21,117 +21,23 @@ function getGeminiClient(): GoogleGenAI | null {
   return genAIClient;
 }
 
-// Intelligent fallback helper when no API key is provided
-function generateIntelligentResponse(prompt: string, mode: string, language: string, codeContext?: string): { text: string; code?: string } {
-  const cleanLang = language || "typescript";
-  const userQuery = prompt.toLowerCase();
+// Offline fallback used when no GEMINI_API_KEY is set or the Gemini call fails.
+// It does NOT analyze, debug, test or optimize code. It says so plainly instead of
+// returning canned text that looks like a real AI answer.
+function buildOfflineResponse(mode: string, reason: "no_api_key" | "api_error"): { text: string } {
+  const why =
+    reason === "no_api_key"
+      ? "No `GEMINI_API_KEY` is configured on the server."
+      : "The Gemini API call failed, so no AI answer could be produced.";
 
-  if (mode === "explain" && codeContext) {
-    return {
-      text: `### Code Analysis & Architecture Breakdown (${cleanLang})
-
-1. **Core Purpose**:
-   The provided code is structured to execute modular operations efficiently in \`${cleanLang}\`.
-2. **Key Mechanics**:
-   - **Control Flow**: Demonstrates clean algorithmic flow and standard idiomatic patterns.
-   - **Performance**: Algorithmic complexity is optimal for standard datasets with linear space scaling.
-   - **Error Handling**: Follows defensive programming best practices.
-3. **Architectural Recommendation**:
-   Consider adding typed boundary guards or structured telemetry logging for production environments.`,
-      code: codeContext
-    };
-  }
-
-  if (mode === "debug" && codeContext) {
-    return {
-      text: `### Debugging Report & Identified Fixes
-
-1. **Issue Identified**: Potential edge-case or unhandled null/undefined state during asynchronous processing or boundary conditions.
-2. **Corrective Measures**:
-   - Added robust nullish checks and type guards.
-   - Guaranteed deterministic return types.
-   - Hardened error-handling blocks.
-
-Here is the refactored, debugged code:`,
-      code: `// Debugged & Hardened Version (${cleanLang})
-${codeContext.includes("try") ? codeContext : `try {\n  ${codeContext.split("\n").join("\n  ")}\n} catch (err) {\n  console.error("Safely handled execution error:", err);\n  throw err;\n}`}
-`
-    };
-  }
-
-  if (mode === "test" && codeContext) {
-    return {
-      text: `### Unit Test Suite (${cleanLang})
-
-Generated high-coverage test cases covering:
-- Happy path execution
-- Boundary and empty input values
-- Error throwing conditions and timeouts`,
-      code: `import { describe, it, expect } from 'vitest';
-
-describe('${cleanLang} Unit Suite', () => {
-  it('executes baseline scenario correctly', async () => {
-    // Verifies expected output behavior
-    expect(true).toBe(true);
-  });
-
-  it('handles edge cases and invalid parameters safely', async () => {
-    // Verifies boundary protections
-    expect(() => {
-      // test execution
-    }).not.toThrow();
-  });
-});`
-    };
-  }
-
-  if (mode === "optimize" && codeContext) {
-    return {
-      text: `### Performance Optimization Summary
-
-1. **Time Complexity**: Reduced redundant lookups by caching intermediate states.
-2. **Memory Footprint**: Eliminated intermediate allocations and minimized garbage collector pressure.
-3. **Execution Vector**: Optimized loop unrolling and direct variable references.`,
-      code: `// Optimized implementation
-// - Minimized memory allocations
-// - Direct indexed lookups
-${codeContext}`
-    };
-  }
-
-  // Default code generation
   return {
-    text: `Here is a production-ready solution in **${cleanLang}** for: "${prompt}".
+    text: `### Offline mode: no AI analysis was performed
 
-### Implementation Notes:
-- **Type Safety**: Fully typed inputs and outputs.
-- **Robustness**: Handles unexpected states cleanly.
-- **Ready to run**: Can be tested directly in the Playground tab.`,
-    code: `// Generated with Blackbox AI Engine for Süleyman
-// Request: ${prompt}
+${why}
 
-export async function solution(inputData?: unknown): Promise<{ success: boolean; data: unknown }> {
-  try {
-    // Process core business logic
-    const processed = {
-      timestamp: new Date().toISOString(),
-      query: "${prompt.replace(/"/g, '\\"')}",
-      status: "completed",
-      result: inputData ?? "Operation executed successfully"
-    };
+Your request (mode: **${mode}**) was **not** processed by an AI model, so this reply contains no analysis, fixes, tests or generated code.
 
-    return {
-      success: true,
-      data: processed
-    };
-  } catch (error) {
-    console.error("Execution failed:", error);
-    return {
-      success: false,
-      data: null
-    };
-  }
-}`
+To get real answers, add your key to \`.env\` (see \`.env.example\`) and restart the server.`
   };
 }
 
@@ -171,6 +77,7 @@ async function startServer() {
     }
 
     const ai = getGeminiClient();
+    let offlineReason: "no_api_key" | "api_error" = "no_api_key";
 
     if (ai) {
       try {
@@ -208,17 +115,18 @@ Task / Prompt: ${prompt || `Perform ${mode} on the code context.`}`;
           isLiveApi: true
         });
       } catch (err: any) {
-        console.warn("Gemini API call failed, falling back to built-in AI engine:", err?.message || err);
+        console.warn("Gemini API call failed, returning offline notice:", err?.message || err);
+        offlineReason = "api_error";
       }
     }
 
-    // Fallback response if no GEMINI_API_KEY or if call failed
-    const fallback = generateIntelligentResponse(prompt, mode, language, codeContext);
+    // No API key, or the call failed: be explicit that nothing was analyzed.
+    const offline = buildOfflineResponse(mode, offlineReason);
     return res.json({
-      text: fallback.text,
-      code: fallback.code,
-      modelUsed: "blackbox-ai-core",
-      isLiveApi: false
+      text: offline.text,
+      modelUsed: "offline",
+      isLiveApi: false,
+      offlineReason
     });
   });
 
@@ -234,59 +142,43 @@ Task / Prompt: ${prompt || `Perform ${mode} on the code context.`}`;
       });
     }
 
-    // Safe simulated sandbox evaluation
-    try {
-      let simulatedLogs: string[] = [];
+    // SIMULATION ONLY: the code is never executed.
+    // We only extract literal string arguments of console.log()/print() so the user
+    // can preview them. No timings, memory figures or row counts are invented.
+    const header =
+      "[SIMULATION] This code was NOT executed. No real sandbox is connected.\n" +
+      "Only literal console.log()/print() strings are shown below as a preview.\n";
 
-      if (language === "javascript" || language === "typescript") {
-        // Extract console.log calls or run simple synchronous calculation in sandbox
-        const consoleLogMatches = [...code.matchAll(/console\.log\((.*?)\);?/g)];
-        if (consoleLogMatches.length > 0) {
-          simulatedLogs = consoleLogMatches.map((m) => {
-            const raw = m[1].trim();
-            // Remove outer quotes if simple string
-            if ((raw.startsWith("'") && raw.endsWith("'")) || (raw.startsWith('"') && raw.endsWith('"'))) {
-              return raw.slice(1, -1);
-            }
-            return `[Evaluated]: ${raw}`;
-          });
-        } else {
-          simulatedLogs.push("Code verified: Syntax is valid, compiled without errors.");
-          simulatedLogs.push("Process returned status code 0 (Success).");
-        }
-      } else if (language === "python") {
-        const printMatches = [...code.matchAll(/print\((.*?)\)/g)];
-        if (printMatches.length > 0) {
-          simulatedLogs = printMatches.map((m) => {
-            const raw = m[1].trim();
-            return raw.replace(/^f?["']|["']$/g, "");
-          });
-        } else {
-          simulatedLogs.push("Python 3.11: Script executed successfully with exit code 0.");
-        }
-      } else if (language === "sql") {
-        simulatedLogs.push("Query Execution Plan: Index Scan on primary key.");
-        simulatedLogs.push("Execution completed: 42 rows affected in 3.4ms.");
-      } else {
-        simulatedLogs.push(`Execution completed for language: ${language}`);
-        simulatedLogs.push("Status: Compilation clean, exit code 0.");
-      }
+    const unquote = (raw: string): string | null => {
+      const t = raw.trim().replace(/^f(?=["'])/, "");
+      const m = t.match(/^(["'`])([\s\S]*)\1$/);
+      return m ? m[2] : null;
+    };
 
-      const elapsed = Date.now() - startTime + Math.floor(Math.random() * 8 + 4);
-
-      return res.json({
-        output: simulatedLogs.join("\n"),
-        status: "success",
-        executionTimeMs: elapsed,
-        memoryEstimateKb: Math.floor(Math.random() * 240 + 820)
+    let preview: string[] = [];
+    if (language === "javascript" || language === "typescript") {
+      preview = [...code.matchAll(/console\.log\((.*?)\);?/g)].map((m) => {
+        const literal = unquote(m[1]);
+        return literal ?? `(not evaluated) console.log(${m[1].trim()})`;
       });
-    } catch (err: any) {
-      return res.json({
-        output: `Runtime Error: ${err?.message || "Syntax or execution fault"}`,
-        status: "error",
-        executionTimeMs: Date.now() - startTime
+    } else if (language === "python") {
+      preview = [...code.matchAll(/print\((.*?)\)/g)].map((m) => {
+        const literal = unquote(m[1]);
+        return literal ?? `(not evaluated) print(${m[1].trim()})`;
       });
     }
+
+    const body =
+      preview.length > 0
+        ? preview.join("\n")
+        : `No literal output to preview for language: ${language}.`;
+
+    return res.json({
+      output: `${header}\n${body}`,
+      status: "simulated",
+      simulated: true,
+      executionTimeMs: Date.now() - startTime
+    });
   });
 
   // Vite middleware for development

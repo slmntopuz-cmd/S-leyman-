@@ -30,7 +30,8 @@ I can help you:
 
 Pick a quick template below or type your request to start!`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      modelUsed: hasApiKey ? 'Gemini 3.6 Flash' : 'Blackbox AI Core'
+      modelUsed: hasApiKey ? 'Gemini 3.6 Flash' : 'Offline – no API key',
+      isLiveApi: hasApiKey
     }
   ]);
 
@@ -97,7 +98,8 @@ Pick a quick template below or type your request to start!`,
         code: data.code,
         language: selectedLanguage,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        modelUsed: data.modelUsed
+        modelUsed: data.modelUsed,
+        isLiveApi: data.isLiveApi
       };
 
       setMessages((prev) => [...prev, assistantMsg]);
@@ -148,8 +150,14 @@ Pick a quick template below or type your request to start!`,
                       <Sparkles className="w-3.5 h-3.5 text-sky-400" />
                       <span>Blackbox AI</span>
                       {msg.modelUsed && (
-                        <span className="px-1.5 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300 border border-slate-700">
-                          {msg.modelUsed}
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] border ${
+                            msg.isLiveApi === false
+                              ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                              : 'bg-slate-800 text-slate-300 border-slate-700'
+                          }`}
+                        >
+                          {msg.isLiveApi === false ? 'Offline – not AI generated' : msg.modelUsed}
                         </span>
                       )}
                     </>
