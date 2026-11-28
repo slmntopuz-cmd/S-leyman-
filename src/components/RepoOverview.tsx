@@ -37,7 +37,7 @@ export const RepoOverview: React.FC<RepoOverviewProps> = ({ onTriggerAction, has
 
             <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700/70 text-slate-300">
               <ShieldCheck className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Engine: <strong>{hasApiKey ? 'Gemini 3.6 Flash' : 'Blackbox AI Core'}</strong></span>
+              <span>Engine: <strong>{hasApiKey ? 'Gemini 3.6 Flash' : 'Offline (no API key)'}</strong></span>
             </div>
           </div>
         </div>
